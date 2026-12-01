@@ -1,1 +1,45 @@
+name: Deploy Microsservicos
 
+"on":
+  push:
+    branches:
+      - main
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout do codigo
+        uses: actions/checkout@v4
+
+      - name: Login no Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build e push servico-dados
+        uses: docker/build-push-action@v6
+        with:
+          context: ./servico-dados
+          push: true
+          tags: ${{ secrets.DOCKERHUB_USERNAME }}/servico-dados:latest
+
+      - name: Build e push servico-web
+        uses: docker/build-push-action@v6
+        with:
+          context: ./servico-web
+          push: true
+          tags: ${{ secrets.DOCKERHUB_USERNAME }}/servico-web:latest
+
+      - name: Configurar kubeconfig e aplicar manifestos (se KUBE_CONFIG existir)
+        env:
+          KUBE_CONFIG_DATA: ${{ secrets.KUBE_CONFIG }}
+        if: env.KUBE_CONFIG_DATA != ''
+        run: |
+          mkdir -p ~/.kube
+          echo "$KUBE_CONFIG_DATA" | base64 -d > ~/.kube/config
+          kubectl apply -f k8s/servico-dados.yaml
+          kubectl apply -f k8s/servico-web.yaml
+          kubectl rollout status deployment/servico-dados
+          kubectl rollout status deployment/servico-web
