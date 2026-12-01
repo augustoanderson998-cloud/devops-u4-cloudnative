@@ -1,1 +1,44 @@
-
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: servico-dados
+  labels:
+    app: servico-dados
+    tier: backend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: servico-dados
+  template:
+    metadata:
+      labels:
+        app: servico-dados
+        tier: backend
+    spec:
+      containers:
+        - name: servico-dados
+          image: andersonaugusto998/servico-dados:latest
+          ports:
+            - containerPort: 5001
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "250m"
+              memory: "256Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: servico-dados
+  labels:
+    app: servico-dados
+spec:
+  type: ClusterIP
+  selector:
+    app: servico-dados
+  ports:
+    - port: 5001
+      targetPort: 5001
