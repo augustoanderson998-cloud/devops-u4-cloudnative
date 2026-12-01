@@ -25,7 +25,7 @@ jobs:
           push: true
           tags: ${{ secrets.DOCKERHUB_USERNAME }}/servico-dados:latest
 
-      - name: Build e push servico-web
+      - name: Build e push servico-web 
         uses: docker/build-push-action@v6
         with:
           context: ./servico-web
