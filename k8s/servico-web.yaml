@@ -1,1 +1,47 @@
-
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: servico-web
+  labels:
+    app: servico-web
+    tier: frontend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: servico-web
+  template:
+    metadata:
+      labels:
+        app: servico-web
+        tier: frontend
+    spec:
+      containers:
+        - name: servico-web
+          image: andersonaugusto998/servico-web:latest
+          env:
+            - name: DADOS_URL
+              value: "http://servico-dados:5001/dados"
+          ports:
+            - containerPort: 5002
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "250m"
+              memory: "256Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: servico-web
+  labels:
+    app: servico-web
+spec:
+  type: ClusterIP
+  selector:
+    app: servico-web
+  ports:
+    - port: 5002
+      targetPort: 5002
