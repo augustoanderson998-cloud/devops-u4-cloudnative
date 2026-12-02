@@ -239,10 +239,6 @@ spec:
     metadata:
       labels:
         app: node-exporter
-      annotations:
-        prometheus.io/scrape: "true"
-        prometheus.io/path: "/metrics"
-        prometheus.io/port: "9100"
     spec:
       hostNetwork: true
       hostPID: true
@@ -258,8 +254,6 @@ spec:
           ports:
             - name: metrics
               containerPort: 9100
-              hostPort: 9100
-              hostNetwork: true
           volumeMounts:
             - name: root
               mountPath: /host
