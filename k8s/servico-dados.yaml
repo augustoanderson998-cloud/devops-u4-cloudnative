@@ -1,4 +1,16 @@
 apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: servico-dados-sync-events
+  namespace: default
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
 kind: ConfigMap
 metadata:
   name: otel-sidecar-config
@@ -56,6 +68,8 @@ spec:
           image: ${DOCKERHUB_USERNAME}/servico-dados:${IMAGE_TAG}
           imagePullPolicy: IfNotPresent
           env:
+            - name: SYNC_EVENTS_FILE
+              value: "/var/lib/synchronized-events/events.jsonl"
             - name: OTEL_SERVICE_NAME
               value: "servico-dados"
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
@@ -64,6 +78,9 @@ spec:
             - name: http
               containerPort: 5001
               protocol: TCP
+          volumeMounts:
+            - name: sync-events
+              mountPath: /var/lib/synchronized-events
           livenessProbe:
             httpGet:
               path: /health
@@ -122,6 +139,9 @@ spec:
               cpu: "200m"
               memory: "128Mi"
       volumes:
+        - name: sync-events
+          persistentVolumeClaim:
+            claimName: servico-dados-sync-events
         - name: otel-config
           configMap:
             name: otel-sidecar-config
