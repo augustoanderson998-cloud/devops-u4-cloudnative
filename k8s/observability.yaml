@@ -252,6 +252,8 @@ spec:
         - name: node-exporter
           image: quay.io/prometheus/node-exporter:v1.13.1
           args:
+            - "--path.procfs=/host/proc"
+            - "--path.sysfs=/host/sys"
             - "--path.rootfs=/host"
           ports:
             - name: metrics
