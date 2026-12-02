@@ -10,7 +10,7 @@ if __name__ == "__main__":
     if web_app.EDGE_MODE:
         sync_url = os.getenv(
             "CENTRAL_SYNC_URL",
-            "http://servico-dados:5001/sincronizar",
+            "http://servico-dados.default.svc.cluster.local:5001/sincronizar",
         )
         interval = float(os.getenv("SYNC_INTERVAL_SECONDS", "10"))
 
