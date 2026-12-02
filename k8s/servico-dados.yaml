@@ -15,10 +15,19 @@ spec:
       labels:
         app: servico-dados
         tier: backend
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/path: "/metrics"
+        prometheus.io/port: "5001"
     spec:
       containers:
         - name: servico-dados
           image: andersonaugusto998/servico-dados:latest
+          env:
+            - name: OTEL_SERVICE_NAME
+              value: "servico-dados"
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: "http://jaeger:4318/v1/traces"
           ports:
             - containerPort: 5001
           resources:
