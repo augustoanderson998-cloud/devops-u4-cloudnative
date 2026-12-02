@@ -38,7 +38,7 @@ jobs:
 
   build-and-deploy:
     needs: test-edge-sync
-    if: github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/feat/edge-sync-observability')
+    if: github.ref == 'refs/heads/main' || (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/feat/'))
     runs-on: [self-hosted, Windows, X64]
     env:
       DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
