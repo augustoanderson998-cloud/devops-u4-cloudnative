@@ -22,23 +22,14 @@ No repositório, configure em **Settings → Secrets and variables → Actions**
 |---|---|
 | `DOCKERHUB_USERNAME` | Usuário do Docker Hub que possui os repositórios `servico-dados` e `servico-web` |
 | `DOCKERHUB_TOKEN` | Access Token do Docker Hub com permissão de leitura/escrita |
-| `KUBE_CONFIG` | Conteúdo do kubeconfig codificado em Base64 |
 
-O workflow exige os três secrets para não indicar sucesso quando apenas as imagens foram publicadas. Ele constrói imagens com a tag do commit e também atualiza `latest`, aplica os manifestos e aguarda os rollouts.
+O deploy utiliza um runner self-hosted Windows instalado na máquina que executa o Minikube. Por isso, o workflow utiliza o contexto Kubernetes local `devops-u4`; não é necessário cadastrar `KUBE_CONFIG` como Secret. Mantenha o runner conectado e o Minikube iniciado durante a execução do deploy.
 
-Para gerar o valor Base64 do kubeconfig:
+O workflow executa os testes e builds de validação em runner hospedado pelo GitHub. O job de publicação e deploy usa o runner self-hosted Windows. Na branch `main`, esse job é executado após push. Para validar a implantação antes do merge, ele também pode ser iniciado manualmente na branch `feat/edge-sync-observability`, pela opção **Actions → Deploy Microsservicos Cloud-Native → Run workflow**.
 
-```bash
-# Linux
-base64 -w 0 ~/.kube/config
+O workflow constrói imagens com a tag do commit e também atualiza `latest`, aplica os manifestos e aguarda os rollouts. O usuário/namespace Docker Hub informado no secret é utilizado também nos manifestos Kubernetes; não há um nome de imagem fixado no YAML.
 
-# macOS
-base64 < ~/.kube/config | tr -d '\\n'
-```
-
-O usuário/namespace Docker Hub informado no secret é utilizado também nos manifestos Kubernetes; não há um nome de imagem fixado no YAML.
-
-**Atenção à rede do cluster:** o runner hospedado pelo GitHub precisa alcançar o endereço `server` presente no kubeconfig. Um kubeconfig padrão do Minikube geralmente aponta para `localhost` ou para um endereço privado da máquina local e não funciona diretamente no runner hospedado. Nesse cenário, use um cluster remoto acessível ou um runner self-hosted na máquina que executa o Minikube. O endpoint também precisa apresentar um certificado TLS confiável pelo `kubectl`.
+**Atenção:** o runner self-hosted executa código do repositório com acesso ao ambiente local. Mantenha-o associado apenas a repositórios e branches confiáveis e não execute workflows de contribuições não confiáveis nesse runner.
 
 ## Passo 2 — Prometheus, OpenTelemetry e Jaeger
 
