@@ -83,6 +83,11 @@ jobs:
         with:
           version: latest
 
+      - name: Instalar envsubst
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gettext-base
+
       - name: Configurar acesso ao cluster
         env:
           KUBE_CONFIG_DATA: ${{ secrets.KUBE_CONFIG }}
