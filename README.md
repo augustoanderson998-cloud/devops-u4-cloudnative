@@ -51,8 +51,13 @@ As versões foram verificadas nas páginas oficiais de download/release em 1º d
 
 ### Acessar as interfaces
 
+Execute cada comando em um terminal separado, pois o `port-forward` permanece em execução enquanto a interface estiver sendo usada:
+
 ```bash
 kubectl port-forward -n observability svc/prometheus 9090:9090
+```
+
+```bash
 kubectl port-forward -n observability svc/jaeger 16686:16686
 ```
 
