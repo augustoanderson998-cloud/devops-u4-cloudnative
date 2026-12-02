@@ -119,9 +119,6 @@ jobs:
         run: |
           envsubst '${DOCKERHUB_USERNAME} ${IMAGE_TAG}' < k8s/servico-web.yaml | kubectl apply -f -
 
-      - name: Ativar politica de isolamento da borda
-        run: kubectl apply -f k8s/edge-network-isolation.yaml
-
       - name: Aguardar deployments e DaemonSet
         run: |
           kubectl rollout status deployment/servico-dados -n default --timeout=180s
