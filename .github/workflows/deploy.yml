@@ -1,9 +1,17 @@
-name: Deploy Microsservicos
+name: Deploy Microsservicos Cloud-Native
 
 "on":
   push:
     branches:
       - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+  IMAGE_TAG: ${{ github.sha }}
 
 jobs:
   build-and-deploy:
@@ -12,34 +20,87 @@ jobs:
       - name: Checkout do codigo
         uses: actions/checkout@v4
 
+      - name: Validar secrets obrigatorios
+        env:
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          KUBE_CONFIG: ${{ secrets.KUBE_CONFIG }}
+        run: |
+          test -n "$DOCKERHUB_USERNAME" || (echo "::error::Configure DOCKERHUB_USERNAME." && exit 1)
+          test -n "$DOCKERHUB_TOKEN" || (echo "::error::Configure DOCKERHUB_TOKEN." && exit 1)
+          test -n "$KUBE_CONFIG" || (echo "::error::Configure KUBE_CONFIG (kubeconfig em Base64)." && exit 1)
+
       - name: Login no Docker Hub
         uses: docker/login-action@v3
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
+      - name: Configurar Buildx
+        uses: docker/setup-buildx-action@v3
+
       - name: Build e push servico-dados
         uses: docker/build-push-action@v6
         with:
           context: ./servico-dados
           push: true
-          tags: ${{ secrets.DOCKERHUB_USERNAME }}/servico-dados:latest
+          tags: |
+            ${{ secrets.DOCKERHUB_USERNAME }}/servico-dados:${{ github.sha }}
+            ${{ secrets.DOCKERHUB_USERNAME }}/servico-dados:latest
 
-      - name: Build e push servico-web 
+      - name: Build e push servico-web
         uses: docker/build-push-action@v6
         with:
           context: ./servico-web
           push: true
-          tags: ${{ secrets.DOCKERHUB_USERNAME }}/servico-web:latest
+          tags: |
+            ${{ secrets.DOCKERHUB_USERNAME }}/servico-web:${{ github.sha }}
+            ${{ secrets.DOCKERHUB_USERNAME }}/servico-web:latest
 
-      - name: Configurar kubeconfig e aplicar manifestos (se KUBE_CONFIG existir)
+      - name: Configurar kubectl
+        uses: azure/setup-kubectl@v4
+        with:
+          version: latest
+
+      - name: Configurar acesso ao cluster
         env:
           KUBE_CONFIG_DATA: ${{ secrets.KUBE_CONFIG }}
-        if: env.KUBE_CONFIG_DATA != ''
         run: |
-          mkdir -p ~/.kube
-          echo "$KUBE_CONFIG_DATA" | base64 -d > ~/.kube/config
-          kubectl apply -f k8s/servico-dados.yaml
-          kubectl apply -f k8s/servico-web.yaml
-          kubectl rollout status deployment/servico-dados
-          kubectl rollout status deployment/servico-web
+          mkdir -p "$HOME/.kube"
+          printf '%s' "$KUBE_CONFIG_DATA" | base64 --decode > "$HOME/.kube/config"
+          chmod 600 "$HOME/.kube/config"
+          kubectl cluster-info
+
+      - name: Aplicar observabilidade
+        run: kubectl apply -f k8s/observability.yaml
+
+      - name: Aplicar servico de dados
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          envsubst '${DOCKERHUB_USERNAME} ${IMAGE_TAG}' < k8s/servico-dados.yaml | kubectl apply -f -
+
+      - name: Aplicar servico web na borda
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          envsubst '${DOCKERHUB_USERNAME} ${IMAGE_TAG}' < k8s/servico-web.yaml | kubectl apply -f -
+
+      - name: Ativar politica de isolamento da borda
+        run: kubectl apply -f k8s/edge-network-isolation.yaml
+
+      - name: Aguardar deployments e DaemonSet
+        run: |
+          kubectl rollout status deployment/servico-dados -n default --timeout=180s
+          kubectl rollout status deployment/servico-web -n edge --timeout=180s
+          kubectl rollout status deployment/prometheus -n observability --timeout=180s
+          kubectl rollout status deployment/jaeger -n observability --timeout=180s
+          kubectl rollout status daemonset/node-exporter -n observability --timeout=180s
+
+      - name: Resumo do deploy
+        if: always()
+        run: |
+          kubectl get pods -A -o wide || true
+          kubectl get services -A || true
+          kubectl get pvc -A || true
