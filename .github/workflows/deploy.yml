@@ -4,17 +4,16 @@ name: Deploy Microsservicos Cloud-Native
   push:
     branches:
       - main
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
   contents: read
 
-env:
-  DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
-  IMAGE_TAG: ${{ github.sha }}
-
 jobs:
-  build-and-deploy:
+  test-edge-sync:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout do codigo
@@ -30,6 +29,17 @@ jobs:
 
       - name: Testar sincronizador edge
         run: python -m unittest discover -s servico-web -p 'test_*.py' -v
+
+  build-and-deploy:
+    needs: test-edge-sync
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    env:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      IMAGE_TAG: ${{ github.sha }}
+    steps:
+      - name: Checkout do codigo
+        uses: actions/checkout@v4
 
       - name: Validar secrets obrigatorios
         env:
