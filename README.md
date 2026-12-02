@@ -38,6 +38,8 @@ base64 < ~/.kube/config | tr -d '\\n'
 
 O usuário/namespace Docker Hub informado no secret é utilizado também nos manifestos Kubernetes; não há um nome de imagem fixado no YAML.
 
+**Atenção à rede do cluster:** o runner hospedado pelo GitHub precisa alcançar o endereço `server` presente no kubeconfig. Um kubeconfig padrão do Minikube geralmente aponta para `localhost` ou para um endereço privado da máquina local e não funciona diretamente no runner hospedado. Nesse cenário, use um cluster remoto acessível ou um runner self-hosted na máquina que executa o Minikube. O endpoint também precisa apresentar um certificado TLS confiável pelo `kubectl`.
+
 ## Passo 2 — Prometheus, OpenTelemetry e Jaeger
 
 A infraestrutura é declarada em `k8s/observability.yaml`. Ela instala:
