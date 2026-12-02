@@ -1,7 +1,45 @@
 apiVersion: v1
+kind: Namespace
+metadata:
+  name: edge
+  labels:
+    purpose: edge-simulation
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: otel-sidecar-config
+  namespace: edge
+data:
+  config.yaml: |
+    receivers:
+      otlp:
+        protocols:
+          grpc:
+            endpoint: 0.0.0.0:4317
+          http:
+            endpoint: 0.0.0.0:4318
+    processors:
+      batch:
+    exporters:
+      otlphttp/jaeger:
+        endpoint: http://jaeger.observability.svc.cluster.local:4318
+    extensions:
+      health_check:
+        endpoint: 0.0.0.0:13133
+    service:
+      extensions: [health_check]
+      pipelines:
+        traces:
+          receivers: [otlp]
+          processors: [batch]
+          exporters: [otlphttp/jaeger]
+---
+apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: servico-web-edge-buffer
+  namespace: edge
   labels:
     app: servico-web
 spec:
@@ -15,6 +53,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: servico-web
+  namespace: edge
   labels:
     app: servico-web
     tier: frontend
@@ -44,9 +83,9 @@ spec:
           imagePullPolicy: IfNotPresent
           env:
             - name: DADOS_URL
-              value: "http://servico-dados:5001/dados"
+              value: "http://servico-dados.default.svc.cluster.local:5001/dados"
             - name: CENTRAL_SYNC_URL
-              value: "http://servico-dados:5001/sincronizar"
+              value: "http://servico-dados.default.svc.cluster.local:5001/sincronizar"
             - name: EDGE_MODE
               value: "true"
             - name: BUFFER_DIR
@@ -56,7 +95,7 @@ spec:
             - name: OTEL_SERVICE_NAME
               value: "servico-web"
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
-              value: "http://otel-collector:4318/v1/traces"
+              value: "http://localhost:4318/v1/traces"
           ports:
             - name: http
               containerPort: 5002
@@ -87,15 +126,53 @@ spec:
             limits:
               cpu: "250m"
               memory: "256Mi"
+        - name: otel-collector
+          image: otel/opentelemetry-collector-contrib:0.166.0
+          args:
+            - "--config=/etc/otelcol-contrib/config.yaml"
+          ports:
+            - name: otlp-grpc
+              containerPort: 4317
+            - name: otlp-http
+              containerPort: 4318
+            - name: otel-health
+              containerPort: 13133
+          volumeMounts:
+            - name: otel-config
+              mountPath: /etc/otelcol-contrib
+              readOnly: true
+          livenessProbe:
+            httpGet:
+              path: /
+              port: otel-health
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /
+              port: otel-health
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "200m"
+              memory: "128Mi"
       volumes:
         - name: edge-buffer
           persistentVolumeClaim:
             claimName: servico-web-edge-buffer
+        - name: otel-config
+          configMap:
+            name: otel-sidecar-config
 ---
 apiVersion: v1
 kind: Service
 metadata:
   name: servico-web
+  namespace: edge
   labels:
     app: servico-web
 spec:
