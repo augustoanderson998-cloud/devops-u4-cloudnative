@@ -59,11 +59,10 @@ metadata:
     tier: frontend
 spec:
   replicas: 1
+  # O PVC ReadWriteOnce é usado por uma única réplica; Recreate evita
+  # montar o mesmo volume por Pods antigos e novos durante o rollout.
   strategy:
-    type: RollingUpdate
-    rollingUpdate:
-      maxSurge: 1
-      maxUnavailable: 0
+    type: Recreate
   selector:
     matchLabels:
       app: servico-web
