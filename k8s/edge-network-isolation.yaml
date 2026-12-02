@@ -1,0 +1,36 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: edge-offline-isolation
+  namespace: edge
+spec:
+  podSelector:
+    matchLabels:
+      app: servico-web
+  policyTypes:
+    - Egress
+  egress:
+    # DNS permanece liberado para que a resolução local continue funcionando.
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    # O sidecar continua enviando traces ao Jaeger mesmo durante a simulação offline.
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: observability
+          podSelector:
+            matchLabels:
+              app: jaeger
+      ports:
+        - protocol: TCP
+          port: 4318
