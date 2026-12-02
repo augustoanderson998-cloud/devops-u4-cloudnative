@@ -1,7 +1,38 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: otel-sidecar-config
+  namespace: default
+data:
+  config.yaml: |
+    receivers:
+      otlp:
+        protocols:
+          grpc:
+            endpoint: 0.0.0.0:4317
+          http:
+            endpoint: 0.0.0.0:4318
+    processors:
+      batch:
+    exporters:
+      otlphttp/jaeger:
+        endpoint: http://jaeger.observability.svc.cluster.local:4318
+    extensions:
+      health_check:
+        endpoint: 0.0.0.0:13133
+    service:
+      extensions: [health_check]
+      pipelines:
+        traces:
+          receivers: [otlp]
+          processors: [batch]
+          exporters: [otlphttp/jaeger]
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: servico-dados
+  namespace: default
   labels:
     app: servico-dados
     tier: backend
@@ -28,7 +59,7 @@ spec:
             - name: OTEL_SERVICE_NAME
               value: "servico-dados"
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
-              value: "http://otel-collector:4318/v1/traces"
+              value: "http://localhost:4318/v1/traces"
           ports:
             - name: http
               containerPort: 5001
@@ -56,11 +87,50 @@ spec:
             limits:
               cpu: "250m"
               memory: "256Mi"
+        - name: otel-collector
+          image: otel/opentelemetry-collector-contrib:0.166.0
+          args:
+            - "--config=/etc/otelcol-contrib/config.yaml"
+          ports:
+            - name: otlp-grpc
+              containerPort: 4317
+            - name: otlp-http
+              containerPort: 4318
+            - name: otel-health
+              containerPort: 13133
+          volumeMounts:
+            - name: otel-config
+              mountPath: /etc/otelcol-contrib
+              readOnly: true
+          livenessProbe:
+            httpGet:
+              path: /
+              port: otel-health
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /
+              port: otel-health
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "200m"
+              memory: "128Mi"
+      volumes:
+        - name: otel-config
+          configMap:
+            name: otel-sidecar-config
 ---
 apiVersion: v1
 kind: Service
 metadata:
   name: servico-dados
+  namespace: default
   labels:
     app: servico-dados
 spec:
