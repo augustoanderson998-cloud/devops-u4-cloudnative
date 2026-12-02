@@ -22,14 +22,33 @@ spec:
     spec:
       containers:
         - name: servico-dados
-          image: andersonaugusto998/servico-dados:latest
+          image: ${DOCKERHUB_USERNAME}/servico-dados:${IMAGE_TAG}
+          imagePullPolicy: IfNotPresent
           env:
             - name: OTEL_SERVICE_NAME
               value: "servico-dados"
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
-              value: "http://jaeger:4318/v1/traces"
+              value: "http://otel-collector:4318/v1/traces"
           ports:
-            - containerPort: 5001
+            - name: http
+              containerPort: 5001
+              protocol: TCP
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 3
           resources:
             requests:
               cpu: "100m"
@@ -49,5 +68,7 @@ spec:
   selector:
     app: servico-dados
   ports:
-    - port: 5001
-      targetPort: 5001
+    - name: http
+      port: 5001
+      targetPort: http
+      protocol: TCP
